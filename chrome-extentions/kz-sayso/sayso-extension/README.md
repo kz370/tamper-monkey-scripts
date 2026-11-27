@@ -1,44 +1,81 @@
-# Sayso — Pronounce & Translate
+# kz Sayso — Pronounce & Translate
 
-Select or double-click any text on a web page, then choose **Pronounce** to hear it spoken by an on-device voice (Supertonic 3), or **Translate** to see it in your own languages.
+> Made by **KZ** ([@kz370](https://github.com/kz370))
 
-## Install (unpacked)
+Select or double-click any text on a web page. Press **Pronounce** to hear it read aloud, or **Translate** to see it in your own language. The voice runs on your computer for most languages, and the settings are a normal page, not a cramped popup.
 
-1. Make sure the `vendor/` folder contains the ONNX Runtime Web files (see below).
-2. Open `chrome://extensions`, turn on **Developer mode**.
-3. Click **Load unpacked** and pick this `sayso-extension` folder.
-4. A welcome page opens. Pick your language and a voice, and you're done.
+## Install (from source)
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and choose this folder (the one that contains `manifest.json`).
+3. A welcome page opens. Pick your language and a voice, and you're ready.
+
+After updating the files, click the reload icon on the extension's card, then refresh any open pages.
 
 ## Using it
 
-- **On any page:** select text or double-click a word, then press **Pronounce** or **Translate** in the small bar that appears.
-- **Translation card:** switch languages with one click, hear the translation (**Listen** / **Slow**), copy it, see dictionary meanings for single words. It stays open until you close it (✕ or Esc).
-- **Right-click** selected text → *Pronounce* / *Translate*.
-- **Shortcuts:** Alt+P (pronounce) and Alt+S (translate). Change them at `chrome://extensions/shortcuts`.
-- **Toolbar icon:** type or paste text, change the main language or voice, or switch Sayso off for the current site.
-- **Settings page:** languages (drag to reorder), voices with previews, speed and quality, when the buttons appear, sites where Sayso is off, and voice model management.
+- **On any page:** select text or double-click a word. A small bar appears with **Pronounce**, **Translate** and a settings button.
+- **Translation card:**
+  - A **From → To** bar with flags. From defaults to **Auto-detect**.
+  - Click either language to open a searchable list (your languages come first).
+  - **Listen**, **Slow** (for learning pronunciation) and **Copy** buttons, plus dictionary meanings for single words.
+  - It stays open until you close it (✕ or Esc). You can drag it by its header.
+- **Right-click** selected text → *Pronounce* or *Translate*.
+- **Toolbar icon:** opens a floating panel. Type or paste text, pick languages and voice, or switch kz Sayso off for the current site. On pages where extensions can't run (like `chrome://` pages) it opens Chrome's own popup instead.
+- **Shortcuts:** `Alt+P` pronounce, `Alt+S` translate. Change them at `chrome://extensions/shortcuts`.
 
-## How it works
+## Settings
 
-| Part | File | Role |
+Open them from the gear icon, or the extension's *Options*. Everything saves the moment you change it.
+
+| Section | What you can do |
+| --- | --- |
+| Languages | Choose the language to translate from (Auto-detect by default) and your languages to translate into. Drag to reorder. If the text is already in your first language, the next one is used. |
+| Voice | Pick one of 10 voices with a preview, set speed and quality, and test any text. |
+| Arabic | Choose the Arabic voice (see below). |
+| On web pages | When the buttons appear (any selection, double-click, Alt held, or never), auto-speak translations, dictionary meanings, close behaviour, theme, and sites where kz Sayso is off. |
+| Shortcuts | See your current keys and open Chrome's shortcut page. |
+| Voice model | See status and disk use, load or free the model, import files from your computer, set the idle unload time, and delete the download. |
+
+## Voices
+
+- **Most languages (30):** Supertonic 3 by Supertone, running on your device. The model is about 400 MB, downloaded once from Hugging Face, and shared by every website. It unloads from memory after the idle time you choose (default 15 minutes).
+- **Arabic:** reads plain Arabic, so no تشكيل is needed. Choose one of:
+  - **Google (online), the default:** needs internet and uses Google's voice service.
+  - **On-device:** Meta's MMS-TTS Arabic model (about 114 MB, one voice). It works offline but sounds more robotic.
+  - **Supertonic:** weakest for Arabic.
+- Translation-only languages (for example Chinese or Hebrew) show a "text only" tag, because the voice can't speak them.
+
+## Privacy
+
+- Selected text is sent to **Google Translate** to translate it.
+- For Arabic with the Google voice, the text is also sent to Google to be spoken.
+- For every other language, and for the on-device Arabic option, speech is generated on your computer and the text goes nowhere.
+- Settings are stored with Chrome's own sync storage. Nothing goes to any server of mine.
+
+## How it's built
+
+| Part | Files | Role |
 | --- | --- | --- |
-| Page UI | `content.js` | Selection bar, translation card, status toast (Shadow DOM) |
-| Service worker | `background.js` | Translation requests, starts/stops the engine, context menu, shortcuts |
-| Voice engine | `offscreen.html`, `offscreen.js`, `engine.js` | Runs the TTS model once for the whole browser in a hidden offscreen document |
-| Settings / popup | `settings.*`, `popup.*`, `ui.*` | Full settings page and the toolbar popup |
-| Shared | `shared.js` | Settings, language lists, audio player, model cache (IndexedDB) |
+| Page UI | `content.js` | Selection bar, translation card, floating panel, status toast (Shadow DOM) |
+| Service worker | `background.js` | Translation, Google voice requests, engine start/stop, context menu, shortcuts |
+| Voice engine | `offscreen.html`, `offscreen.js`, `engine.js` | Runs the voice models once for the whole browser, in a hidden page |
+| Settings and panel | `settings.*`, `popup.*`, `ui.*` | Settings page and the toolbar panel |
+| Shared | `shared.js`, `flags.js`, `picker.js` | Settings, language lists, audio player, flags, the searchable list |
 
-- The model (~400 MB) is downloaded from Hugging Face **once** and stored inside the extension, shared by every website.
-- It is unloaded from memory after the idle time you choose (default 15 minutes) and reloads from disk in a few seconds.
-- With "Use several CPU cores" on, the engine uses up to 4 threads.
-- Speech streams: the first sentence plays while the rest is still being generated.
+`vendor/` holds ONNX Runtime Web 1.22.0 (`ort.wasm.min.js`, `ort-wasm-simd-threaded.mjs`, `ort-wasm-simd-threaded.wasm`). Chrome extensions can't load code from a CDN, so these must stay in that folder. They come from `https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/`.
 
-## vendor/ files
+## Troubleshooting
 
-The engine needs ONNX Runtime Web 1.22.0. Chrome extensions can't load code from a CDN, so these files must sit in `vendor/`:
+- **Nothing happens on a page that was open before an update:** refresh the page.
+- **The panel or buttons don't appear on a site:** check that it isn't in the "turned off" list in Settings → On web pages. A few sites with strict security rules can block the floating panel.
+- **No sound the first time:** the voice model has to download first (about 400 MB). Watch the progress in Settings → Voice model.
+- **Arabic voice errors:** switch the Arabic voice in Settings → Voice.
+- **Errors in the console:** open `chrome://extensions`, then use *service worker* or *offscreen.html* on the extension's card.
 
-- `ort.wasm.min.js`
-- `ort-wasm-simd-threaded.mjs`
-- `ort-wasm-simd-threaded.wasm`
+## Credits
 
-From `https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/`, or run `npm pack onnxruntime-web@1.22.0` and copy them out of `package/dist/`.
+- Voice: [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone.
+- Arabic on-device voice: [MMS-TTS](https://huggingface.co/facebook/mms-tts-ara) by Meta (check its license before any commercial use).
+- Translation and the online Arabic voice: Google Translate.
+- Runtime: [ONNX Runtime Web](https://onnxruntime.ai/).
