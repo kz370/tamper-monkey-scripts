@@ -104,6 +104,19 @@
   $('testSpeak').onclick = () => UI.speak($('testSpeak'), $('testText').value.trim(), null, {}, $('testStatus'));
   $('testText').onkeydown = (e) => { if (e.key === 'Enter') $('testSpeak').click(); };
 
+  // Arabic gets its own voice: it reads plain text (no تشكيل needed) and is much clearer than Supertonic for Arabic.
+  async function renderArabic() {
+    $('arSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings.arabicVoice));
+    const keys = await S.db.keys().catch(() => []);
+    const have = keys.includes('mms-ara.onnx') || keys.includes('local:mms-ara');
+    $('arNote').textContent = settings.arabicVoice === 'google'
+      ? 'Reads Arabic exactly as written, no تشكيل needed. Needs internet. The text goes to Google, the same service that translates it.'
+      : settings.arabicVoice === 'mms'
+        ? `Runs on your computer, but sounds more robotic. ${have ? 'Downloaded.' : 'Downloads once (about 114 MB) the first time you hear Arabic.'}`
+        : 'Uses the voice picked above, which is weaker for Arabic.';
+  }
+  $('arSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) save({ arabicVoice: b.dataset.v, arabicChosen: true }).then(renderArabic); };
+
   /* ------------------------------------------------------------------ *
    * On web pages
    * ------------------------------------------------------------------ */
@@ -224,11 +237,18 @@
     try {
       const found = [];
       for (const f of files) {
+        // the Arabic voice lives in a folder named mms-tts-ara (file: model.onnx)
+        if (/mms-tts-ara/i.test(f.webkitRelativePath || '') && /^model\.onnx$/i.test(f.name)) {
+          await S.db.put('local:mms-ara', await f.arrayBuffer()); found.push('mms-ara'); continue;
+        }
         const hit = LOCAL_ROLES.find(([, re]) => re.test(f.name));
         if (hit) { await S.db.put('local:' + hit[0], await f.arrayBuffer()); found.push(hit[0]); }
       }
       const missing = S.MODEL_FILES.filter((r) => !found.includes(r));
-      if (missing.length) UI.notice('That folder is missing: ' + missing.join(', '), true);
+      const onlyArabic = found.includes('mms-ara') && !S.MODEL_FILES.some((r) => found.includes(r));
+      if (onlyArabic) { await S.send({ type: 'engineReset' }); UI.notice('Arabic voice imported'); renderArabic(); }
+      else if (!found.length) UI.notice('No voice model files found in that folder', true);
+      else if (missing.length) UI.notice('That folder is missing: ' + missing.join(', '), true);
       else { await S.send({ type: 'engineReset' }); UI.notice('Model files imported'); }
     } catch (err) { UI.notice('Import failed: ' + err.message, true); }
     refreshModel();
@@ -275,7 +295,7 @@
    * Render + nav
    * ------------------------------------------------------------------ */
   function renderAll() {
-    renderLangs(); renderVoices(); renderRanges(); renderTriggers(); renderTheme(); renderSites(); renderWelcome();
+    renderArabic(); renderLangs(); renderVoices(); renderRanges(); renderTriggers(); renderTheme(); renderSites(); renderWelcome();
     $('autoSpeak').checked = settings.autoSpeak; $('showDict').checked = settings.showDict;
     $('closeOut').checked = settings.closeOnOutside; $('threads').checked = settings.threads;
     $('idle').value = String(settings.unloadMinutes);

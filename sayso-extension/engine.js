@@ -182,8 +182,113 @@
     return E.promise;
   }
 
+  /* ------------------------------------------------------------------ *
+   * Arabic voice: Meta MMS-TTS (VITS) with a plain-letter vocabulary, so text needs no تشكيل.
+   * ------------------------------------------------------------------ */
+  const MMS_URL = 'https://huggingface.co/Xenova/mms-tts-ara/resolve/main/onnx/model.onnx';
+  const MMS_VOCAB = { ' ':25,'_':37,'ء':26,'آ':27,'أ':20,'ؤ':35,'إ':4,'ئ':38,'ا':0,'ب':28,'ة':7,'ت':12,'ث':19,'ج':13,'ح':23,'خ':11,'د':16,'ذ':6,'ر':9,'ز':34,'س':8,'ش':32,'ص':18,'ض':22,'ط':10,'ظ':14,'ع':3,'غ':5,'ف':36,'ق':33,'ك':2,'ل':31,'م':30,'ن':1,'ه':24,'و':29,'ى':21,'ي':15,'–':17 };
+  const MMS_RATE = 16000;
+  let mms = null, mmsPromise = null;
+
+  function initArabic(onStatus) {
+    if (mms) return Promise.resolve(mms);
+    if (mmsPromise) return mmsPromise;
+    mmsPromise = (async () => {
+      onStatus && onStatus('Loading Arabic voice…');
+      const buf = (await S.db.get('local:mms-ara')) || await cached('mms-ara.onnx', MMS_URL, (l, t) => {
+        onStatus && onStatus(`Downloading Arabic voice — ${t ? Math.round((l / t) * 100) + '%' : (l / 1048576).toFixed(0) + ' MB'}`);
+      });
+      onStatus && onStatus('Preparing Arabic voice…');
+      mms = await ort.InferenceSession.create(new Uint8Array(buf), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+      return mms;
+    })().catch((e) => { mmsPromise = null; throw e; });
+    return mmsPromise;
+  }
+
+  // Numbers become Arabic words (the model's alphabet has no digits).
+  const ONES = ['صفر','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة','عشرة','أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'];
+  const TENS = ['','','عشرون','ثلاثون','أربعون','خمسون','ستون','سبعون','ثمانون','تسعون'];
+  const HUNDREDS = ['','مائة','مائتان','ثلاثمائة','أربعمائة','خمسمائة','ستمائة','سبعمائة','ثمانمائة','تسعمائة'];
+  function below1000(n) {
+    const parts = [], h = Math.floor(n / 100), r = n % 100;
+    if (h) parts.push(HUNDREDS[h]);
+    if (r) parts.push(r < 20 ? ONES[r] : (r % 10 ? ONES[r % 10] + ' و' : '') + TENS[Math.floor(r / 10)]);
+    return parts.join(' و');
+  }
+  function groupWord(n, one, two, few, many) {
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (n >= 3 && n <= 10) return ONES[n] + ' ' + few;
+    return below1000(n) + ' ' + many;
+  }
+  function numberWords(n) {
+    if (n === 0) return ONES[0];
+    if (n >= 1e12) return String(n).split('').map((d) => ONES[+d]).join(' ');
+    const parts = [];
+    const bil = Math.floor(n / 1e9), mil = Math.floor((n % 1e9) / 1e6), th = Math.floor((n % 1e6) / 1000), rest = n % 1000;
+    if (bil) parts.push(groupWord(bil, 'مليار', 'ملياران', 'مليارات', 'مليار'));
+    if (mil) parts.push(groupWord(mil, 'مليون', 'مليونان', 'ملايين', 'مليون'));
+    if (th) parts.push(groupWord(th, 'ألف', 'ألفان', 'آلاف', 'ألف'));
+    if (rest) parts.push(below1000(rest));
+    return parts.join(' و');
+  }
+  function arabicNormalize(text) {
+    text = text.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6F0));
+    text = text.replace(/(\d+)[.,٫](\d+)/g, (m, a, b) => `${numberWords(+a)} فاصلة ${numberWords(+b)}`);
+    text = text.replace(/\d+/g, (m) => ' ' + numberWords(+m) + ' ');
+    text = text.replace(/ک/g, 'ك').replace(/[یېێ]/g, 'ي').replace(/[ہھۀە]/g, 'ه').replace(/ٱ/g, 'ا').replace(/ـ/g, '');
+    return text.toLowerCase();
+  }
+  function arabicChunks(text, maxLen = 160) {
+    const sentences = text.replace(/\r/g, '').split(/(?<=[.!?؟۔…:؛;])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
+    const out = []; let cur = '';
+    const push = (s) => { if (s) out.push(s); };
+    for (const s of sentences) {
+      if (s.length > maxLen) { // very long sentence: split at spaces
+        push(cur); cur = '';
+        let part = '';
+        for (const w of s.split(/\s+/)) { if ((part + ' ' + w).length > maxLen) { push(part); part = w; } else part = part ? part + ' ' + w : w; }
+        push(part); continue;
+      }
+      if ((cur + ' ' + s).length <= maxLen) cur = cur ? cur + ' ' + s : s; else { push(cur); cur = s; }
+    }
+    push(cur);
+    return out;
+  }
+  function arabicIds(chunk) {
+    const letters = [...arabicNormalize(chunk)].filter((c) => c in MMS_VOCAB).join('').replace(/ +/g, ' ').trim(); // diacritics fall out here
+    const ids = [];
+    for (const c of letters) ids.push(0, MMS_VOCAB[c]);
+    ids.push(0);
+    return ids.length > 1 ? ids : null;
+  }
+
+  async function synthesizeArabic(text, opts, onStatus, onChunk, cancelled) {
+    const session = await initArabic(onStatus);
+    const chunks = arabicChunks(text);
+    const gap = Math.floor(0.28 * MMS_RATE);
+    // Speed is applied by resampling, so faster/slower also shifts the pitch a little.
+    const rate = Math.round(MMS_RATE * Math.max(0.7, Math.min(1.6, (opts.speed || 1.05) / 1.05)));
+    let first = true;
+    for (let i = 0; i < chunks.length; i++) {
+      if (cancelled()) return;
+      const ids = arabicIds(chunks[i]);
+      if (!ids) continue;
+      onStatus && onStatus(chunks.length > 1 ? `Generating speech ${i + 1}/${chunks.length}…` : 'Generating speech…');
+      const t = new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]);
+      const m = new ort.Tensor('int64', new BigInt64Array(ids.length).fill(1n), [1, ids.length]);
+      const res = await session.run({ input_ids: t, attention_mask: m });
+      let out = Float32Array.from(res.waveform.data);
+      if (!first) { const g = new Float32Array(gap + out.length); g.set(out, gap); out = g; }
+      first = false;
+      if (cancelled()) return;
+      onChunk(out, rate);
+    }
+  }
+
   // Streams audio: onChunk(samples, rate) fires per sentence group so playback starts early.
   async function synthesize(text, lang, opts, onStatus, onChunk, cancelled) {
+    if (lang === 'ar' && opts.arabic !== 'supertonic') return synthesizeArabic(text, opts, onStatus, onChunk, cancelled);
     await init(onStatus);
     if (!S.TTS_LANGS.includes(lang)) lang = 'na';
     const style = await loadStyle(opts.voice);
@@ -200,7 +305,7 @@
     }
   }
 
-  function reset() { E.engine = null; E.promise = null; E.styles = {}; }
+  function reset() { E.engine = null; E.promise = null; E.styles = {}; mms = null; mmsPromise = null; }
 
-  globalThis.SaysoEngine = { init, synthesize, reset, isLoaded: () => !!E.engine, isLoading: () => !!E.promise && !E.engine };
+  globalThis.SaysoEngine = { init, initArabic, synthesize, reset, isLoaded: () => !!E.engine, isLoading: () => !!E.promise && !E.engine };
 })();

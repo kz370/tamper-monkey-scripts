@@ -43,7 +43,8 @@
     "https://huggingface.co/*",
     "https://*.huggingface.co/*",
     "https://*.hf.co/*",
-    "https://translate.googleapis.com/*"
+    "https://translate.googleapis.com/*",
+    "https://translate.google.com/*"
   ],
   "content_scripts": [
     {

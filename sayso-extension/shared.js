@@ -19,6 +19,8 @@
 
   S.DEFAULTS = {
     targets: ['en'],       // preferred translation languages, in priority order
+    arabicVoice: 'google', // 'google' (online) | 'mms' (on-device) | 'supertonic'
+    arabicChosen: false,   // true once the user picked an Arabic voice themselves
     sourceLang: 'auto',    // language to translate from ('auto' = detect it)
     voice: 'F1',
     speed: 1.05,
@@ -39,6 +41,7 @@
     const o = { ...S.DEFAULTS, ...(s || {}) };
     if (!Array.isArray(o.targets) || !o.targets.length) o.targets = ['en'];
     if (!Array.isArray(o.disabledSites)) o.disabledSites = [];
+    if (o.arabicVoice === 'mms' && !o.arabicChosen) o.arabicVoice = 'google'; // earlier default
     return o;
   };
   S.getSettings = async () => S.normalize((await chrome.storage.sync.get('settings')).settings);
@@ -123,9 +126,50 @@
   };
 
   /* ---------- speech client: streams audio chunks from the offscreen engine ---------- */
+  // Google online voice for Arabic: no model, plain Arabic in, audio out. Chunks are fetched one ahead so playback stays gapless.
+  let decodeCtx = null;
+  const splitForGoogle = (text, maxLen = 170) => {
+    const parts = text.replace(/\r/g, '').split(/(?<=[.!?\u061F\u06D4\u2026:\u061B;,\u060C])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
+    const out = []; let cur = '';
+    const push = (s) => { if (s) out.push(s); };
+    for (const s of parts) {
+      if (s.length > maxLen) {
+        push(cur); cur = '';
+        let part = '';
+        for (const w of s.split(/\s+/)) { if ((part + ' ' + w).length > maxLen) { push(part); part = w; } else part = part ? part + ' ' + w : w; }
+        push(part); continue;
+      }
+      if ((cur + ' ' + s).length <= maxLen) cur = cur ? cur + ' ' + s : s; else { push(cur); cur = s; }
+    }
+    push(cur);
+    return out;
+  };
+  async function googleSpeak(req, onStatus, onChunk, isCancelled) {
+    const chunks = splitForGoogle(req.text);
+    if (!chunks.length) return;
+    if (!decodeCtx) decodeCtx = new AudioContext();
+    const mul = Math.max(0.7, Math.min(1.6, (req.speed || 1.05) / 1.05)); // speed by resampling (pitch shifts a little)
+    const fetchOne = (t) => { const p = S.send({ type: 'gtts', text: t, tl: 'ar' }); p.catch(() => {}); return p; };
+    let next = fetchOne(chunks[0]);
+    onStatus && onStatus('Getting the Arabic voice…');
+    for (let i = 0; i < chunks.length; i++) {
+      const r = await next;
+      if (isCancelled()) return;
+      if (i + 1 < chunks.length) next = fetchOne(chunks[i + 1]);
+      const bin = atob(r.b64), bytes = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+      const buf = await decodeCtx.decodeAudioData(bytes.buffer);
+      if (isCancelled()) return;
+      let out = Float32Array.from(buf.getChannelData(0));
+      if (i) { const g = new Float32Array(Math.floor(0.2 * buf.sampleRate) + out.length); g.set(out, g.length - out.length); out = g; }
+      onChunk && onChunk(out, Math.round(buf.sampleRate * mul));
+    }
+  }
+
   S.speakStream = (req, { onStatus, onChunk } = {}) => {
     let port = null, cancelled = false, rejectNow = null;
     const promise = (async () => {
+      if (req.lang === 'ar' && req.arabic === 'google') { await googleSpeak(req, onStatus, onChunk, () => cancelled); return; }
       for (let attempt = 0; attempt < 2; attempt++) {
         if (attempt) await new Promise((r) => setTimeout(r, 600));
         await S.send({ type: 'ensureEngine' });

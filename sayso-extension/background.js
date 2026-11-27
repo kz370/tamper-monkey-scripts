@@ -72,11 +72,32 @@ async function translate(text, tl, sl = 'auto') {
 }
 
 /* ------------------------------------------------------------------ *
+ * Google online voice (same Google Translate service used for translation). One request = up to ~180 characters.
+ * ------------------------------------------------------------------ */
+async function gtts(text, tl) {
+  const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + encodeURIComponent(tl) +
+    '&total=1&idx=0&textlen=' + text.length + '&q=' + encodeURIComponent(text);
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    if (!r.ok) throw new Error(r.status === 429 ? 'Google is limiting voice requests right now. Try again in a minute, or change the Arabic voice in Settings.' : `Google voice answered HTTP ${r.status}. Change the Arabic voice in Settings.`);
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return { b64: btoa(s) };
+  } catch (e) {
+    throw new Error(e.name === 'AbortError' ? 'Google voice timed out. Check your connection.' : e.message);
+  } finally { clearTimeout(timer); }
+}
+
+/* ------------------------------------------------------------------ *
  * Messages from content scripts / side panel
  * ------------------------------------------------------------------ */
 async function handle(msg) {
   switch (msg.type) {
     case 'translate': return translate(msg.text, msg.tl, msg.sl);
+    case 'gtts': return gtts(msg.text, msg.tl);
     case 'ensureEngine': await ensureOffscreen(); return { ok: true };
     case 'engineStatus':
       if (!(await hasOffscreen())) return { running: false };

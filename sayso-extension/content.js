@@ -236,9 +236,11 @@
         try { lang = await detectLang(text); } catch { lang = 'en'; }
         if (!alive()) return;
       }
-      const opts = { voice: settings.voice, speed: speedOverride || settings.speed, steps: settings.steps };
-      const key = [opts.voice, opts.speed, opts.steps, lang, text].join('|');
-      const label = `Speaking ${S.langName(lang)}${S.canSpeak(lang) ? '' : ' (not officially supported)'} · ${S.voiceName(opts.voice)}${speedOverride ? ' · slow' : ''}`;
+      const opts = { voice: settings.voice, speed: speedOverride || settings.speed, steps: settings.steps, arabic: settings.arabicVoice };
+      const arabicMms = S.baseLang(lang) === 'ar' && settings.arabicVoice !== 'supertonic'; // any dedicated Arabic voice
+      if (S.baseLang(lang) === 'ar') lang = 'ar';
+      const key = [opts.voice, opts.speed, opts.steps, opts.arabic, lang, text].join('|');
+      const label = `Speaking ${S.langName(lang)}${S.canSpeak(lang) ? '' : ' (not officially supported)'} · ${arabicMms ? 'Arabic voice' : S.voiceName(opts.voice)}${speedOverride ? ' · slow' : ''}`;
       player.reset(() => { if (alive()) { hideToast(); setSpeaking('idle'); } });
 
       const hit = audioCache.get(key);

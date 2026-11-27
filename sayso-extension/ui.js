@@ -104,7 +104,7 @@
       if (!alive()) return;
       let started = false;
       player.reset(() => { if (alive()) { paint(btn, 'idle', statusEl); activeBtn = null; } });
-      job = S.speakStream({ text, lang, voice: opts.voice || s.voice, speed: opts.speed || s.speed, steps: opts.steps || s.steps }, {
+      job = S.speakStream({ text, lang, voice: opts.voice || s.voice, speed: opts.speed || s.speed, steps: opts.steps || s.steps, arabic: s.arabicVoice }, {
         onStatus: (m) => { if (alive() && !started && statusEl) statusEl.textContent = m; },
         onChunk: (f, r) => {
           if (!alive()) return;
