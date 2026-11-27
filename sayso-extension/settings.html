@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kz Sayso settings</title>
+<link rel="icon" href="icons/icon32.png">
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-in">
+      <img src="icons/icon48.png" alt="" class="logo">
+      <div><div class="brand">kz Sayso</div><div class="mut small">Pronounce &amp; translate anything you read</div></div>
+      <span class="grow"></span>
+      <div class="pill" id="pill" title="Voice model status"><span class="dot" id="pillDot"></span><span id="pillText">Checking…</span></div>
+    </div>
+  </header>
+
+  <div class="wrap layout">
+    <nav class="nav" id="nav">
+      <a href="#languages" data-s="languages"><span data-i="lang"></span>Languages</a>
+      <a href="#voice" data-s="voice"><span data-i="speaker"></span>Voice</a>
+      <a href="#pages" data-s="pages"><span data-i="gear"></span>On web pages</a>
+      <a href="#shortcuts" data-s="shortcuts"><span data-i="keyboard"></span>Shortcuts</a>
+      <a href="#model" data-s="model"><span data-i="cpu"></span>Voice model</a>
+    </nav>
+
+    <main>
+      <!-- First run -->
+      <section class="card welcome" id="welcome" hidden>
+        <div class="wl-hd">
+          <div><h1>Welcome to Sayso 👋</h1><p class="mut">Three quick steps and you're ready. You can change everything later.</p></div>
+          <button class="iconbtn" id="wlClose" title="Skip"><span data-i="x"></span></button>
+        </div>
+        <ol class="steps">
+          <li>
+            <div class="num">1</div>
+            <div class="grow">
+              <b>What language do you want translations in?</b>
+              <button class="select" id="wlLang"></button>
+            </div>
+          </li>
+          <li>
+            <div class="num">2</div>
+            <div class="grow">
+              <b>Pick a voice</b>
+              <p class="mut small">Press ▶ to hear one. The first time downloads the voice model (~400 MB, only once).</p>
+              <div class="voices" id="wlVoices"></div>
+            </div>
+          </li>
+          <li>
+            <div class="num">3</div>
+            <div class="grow">
+              <b>Try it</b>
+              <p class="mut small">On any website, <b>double-click a word</b> or select text, then press <b>Pronounce</b> or <b>Translate</b>.</p>
+              <div class="try">
+                <input class="input" id="tryText" value="Serendipity means finding something good without looking for it." dir="auto">
+                <button class="btn" id="trySpeak"><span data-i="speaker"></span><span>Pronounce</span></button>
+                <button class="btn" id="tryTrans"><span data-i="lang"></span><span>Translate</span></button>
+              </div>
+              <div class="result" id="tryOut" hidden></div>
+              <p class="mut small" id="tryStatus"></p>
+            </div>
+          </li>
+        </ol>
+        <div class="wl-ft"><button class="btn primary" id="wlDone">I'm ready</button></div>
+      </section>
+
+      <!-- Languages -->
+      <section class="card" id="languages">
+        <h2>Languages</h2>
+        <h3 style="margin-top:14px">Translate from</h3>
+        <p class="mut small" style="margin-bottom:8px">Leave on Auto-detect unless you always read one language.</p>
+        <button class="select" id="srcBtn" style="max-width:320px"></button>
+        <h3>Translate into</h3>
+        <p class="mut">Your languages, in order. Sayso translates into the first one. If the text is already in that language, it uses the next one — so English ⇄ Arabic just works.</p>
+        <ul class="langs" id="langList"></ul>
+        <div class="add">
+          <button class="btn" id="addLangBtn"><span data-i="plus"></span><span>Add a language</span></button>
+        </div>
+      </section>
+
+      <!-- Voice -->
+      <section class="card" id="voice">
+        <h2>Voice</h2>
+        <p class="mut">Speech is generated on your computer — nothing you select is sent anywhere to be spoken.</p>
+        <div class="voices" id="voices"></div>
+        <div class="grid2">
+          <div>
+            <div class="rl"><span>Speed</span><b id="speedV"></b></div>
+            <input type="range" id="speed" min="0.7" max="2" step="0.05">
+            <div class="ticks"><span>Slower</span><span>Faster</span></div>
+          </div>
+          <div>
+            <div class="rl"><span>Quality</span><b id="stepsV"></b></div>
+            <input type="range" id="steps" min="2" max="20" step="1">
+            <div class="ticks"><span>Faster</span><span>Cleaner</span></div>
+          </div>
+        </div>
+        <div class="try">
+          <input class="input" id="testText" value="Hello! This is how I sound." dir="auto">
+          <button class="btn primary" id="testSpeak"><span data-i="play"></span><span>Listen</span></button>
+        </div>
+        <p class="mut small" id="testStatus"></p>
+      </section>
+
+      <!-- On web pages -->
+      <section class="card" id="pages">
+        <h2>On web pages</h2>
+        <h3>Show the Pronounce / Translate buttons when…</h3>
+        <div class="opts" id="trig"></div>
+
+        <h3>Translation card</h3>
+        <label class="row"><span class="grow">Speak the translation automatically</span><input type="checkbox" class="switch" id="autoSpeak"></label>
+        <label class="row"><span class="grow">Show dictionary meanings for single words</span><input type="checkbox" class="switch" id="showDict"></label>
+        <label class="row"><span class="grow">Close the card when I click somewhere else</span><input type="checkbox" class="switch" id="closeOut"></label>
+        <div class="row"><span class="grow">Appearance</span>
+          <div class="seg" id="theme"><button data-v="auto">System</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+        </div>
+
+        <h3>Turned off on these sites</h3>
+        <p class="mut small">The buttons won't pop up here. Right-click and shortcuts still work. Tip: you can also switch a site off from the toolbar icon.</p>
+        <div class="sites" id="sites"></div>
+        <form class="try" id="siteForm"><input class="input" id="siteInput" placeholder="example.com"><button class="btn" type="submit">Add</button></form>
+      </section>
+
+      <!-- Shortcuts -->
+      <section class="card" id="shortcuts">
+        <h2>Shortcuts</h2>
+        <div class="keys" id="keys"></div>
+        <div class="row-btns"><button class="btn" id="editKeys"><span data-i="keyboard"></span><span>Change shortcuts</span></button></div>
+        <p class="mut small">You can also right-click selected text and choose <b>Pronounce</b> or <b>Translate</b>.</p>
+      </section>
+
+      <!-- Model -->
+      <section class="card" id="model">
+        <h2>Voice model</h2>
+        <div class="mstat">
+          <div class="mrow"><span class="dot" id="mDot"></span><b id="mState">Checking…</b><span class="grow"></span><span class="mut small" id="mDisk"></span></div>
+          <div class="mut small" id="mDetail"></div>
+          <div class="bar"><div class="fill" id="mFill"></div></div>
+        </div>
+        <div class="row-btns">
+          <button class="btn primary" id="mLoad"><span data-i="dl"></span><span>Download &amp; load</span></button>
+          <button class="btn" id="mUnload"><span data-i="power"></span><span>Free memory</span></button>
+          <button class="btn" id="mImport"><span data-i="folder"></span><span>Use files from my computer</span></button>
+          <button class="btn danger" id="mDelete"><span data-i="trash"></span><span>Delete download</span></button>
+          <input type="file" id="mFiles" webkitdirectory multiple hidden>
+        </div>
+        <div class="row"><span class="grow">Free memory when unused for</span>
+          <select class="select narrow" id="idle">
+            <option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option>
+            <option value="60">1 hour</option><option value="0">Never</option>
+          </select></div>
+        <label class="row"><span class="grow">Use several CPU cores <span class="mut small">(faster speech)</span></span><input type="checkbox" class="switch" id="threads"></label>
+        <p class="mut small">The model is stored once inside the extension and shared by every website. When it's unloaded, it loads again from disk in a few seconds.</p>
+      </section>
+
+      <footer class="mut small">Voice: Supertonic 3 by Supertone, running on your device. Translation: Google Translate.</footer>
+    </main>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="flags.js"></script>
+  <script src="picker.js"></script>
+  <script src="ui.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>kz Sayso</title>
+<link rel="stylesheet" href="ui.css">
+<style>
+  html.panel, html.panel body { width: 100%; min-height: 0; }
+  body { width: 380px; min-height: 470px; display: flex; flex-direction: column; background: var(--card); }
+  /* one clean surface: no inner boxes, just hairline dividers and soft filled fields */
+  body .input, body .select, body textarea.input, body .pkbtn { background: var(--bg2); border-color: transparent; border-radius: 13px; }
+  body .input:focus, body .select:focus, body .pkbtn:hover, body .pkbtn.open { background: var(--bg2); border-color: var(--ac); }
+  .btn { border-radius: 13px; padding: 10px 14px; }
+  .result { border-radius: 14px; }
+  .hd { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+  .hd img { width: 28px; height: 28px; border-radius: 9px; }
+  .hd b { font-size: 15px; }
+  .site { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mut); cursor: pointer; }
+  .site span { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bd { flex: 1; padding: 6px 16px 16px; display: grid; gap: 10px; align-content: start; }
+  .acts { display: flex; gap: 8px; }
+  .acts .btn { flex: 1; }
+  .out { display: grid; gap: 8px; }
+  .out-hd { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mut); }
+  .pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: end; }
+  .pair label { display: grid; gap: 4px; font-size: 12px; color: var(--mut); font-weight: 500; min-width: 0; }
+  .pair .select { padding: 7px 10px; font-size: 13px; }
+  .swap { margin-bottom: 3px; }
+  .quick { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .quick label { display: grid; gap: 4px; font-size: 12px; color: var(--mut); font-weight: 500; }
+  .quick .select { padding: 7px 10px; font-size: 13px; }
+  .ft { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-top: 1px solid var(--bd); font-size: 12px; color: var(--mut); }
+  .ft .btn { margin-left: auto; }
+  .status { min-height: 16px; font-size: 12px; color: var(--mut); }
+</style>
+</head>
+<body>
+  <div class="hd">
+    <img src="icons/icon48.png" alt="">
+    <b>kz Sayso</b>
+    <span class="grow"></span>
+    <label class="site" id="siteRow" title="Show the Pronounce / Translate buttons on this site">
+      <span id="siteName">this site</span><input type="checkbox" class="switch" id="siteOn">
+    </label>
+  </div>
+
+  <div class="bd">
+    <textarea class="input" id="text" placeholder="Type or paste text to pronounce or translate…" dir="auto" rows="3"></textarea>
+    <div class="acts">
+      <button class="btn" id="speak"><span data-i="speaker"></span><span>Pronounce</span></button>
+      <button class="btn primary" id="trans"><span data-i="lang"></span><span>Translate</span></button>
+    </div>
+    <div class="status" id="status"></div>
+
+    <div class="out" id="out" hidden>
+      <div class="out-hd"><span id="outLang"></span><span class="grow"></span>
+        <button class="iconbtn" id="outSpeak" title="Listen"><span data-i="speaker"></span></button>
+        <button class="iconbtn" id="outCopy" title="Copy"><span data-i="copy"></span></button></div>
+      <div class="result" id="outText" dir="auto"></div>
+    </div>
+
+    <div class="pair">
+      <label>From<button class="select" id="from"></button></label>
+      <button class="iconbtn swap" id="swap" title="Swap languages"><span data-i="swap"></span></button>
+      <label>To<button class="select" id="lang"></button></label>
+    </div>
+    <div class="quick">
+      <label>Voice<button class="select" id="voice"></button></label>
+    </div>
+  </div>
+
+  <div class="ft">
+    <span class="dot" id="mDot"></span><span id="mText">…</span>
+    <button class="btn sm" id="settings"><span data-i="gear"></span><span>All settings</span></button>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="flags.js"></script>
+  <script src="picker.js"></script>
+  <script src="ui.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
