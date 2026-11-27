@@ -22,6 +22,7 @@
     check: svg('<path d="M20 6 9 17l-5-5"/>'),
     stop: svg('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
     down: svg('<path d="m6 9 6 6 6-6"/>'),
+    arrow: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
   };
 
   const hostEl = document.createElement('div');
@@ -67,21 +68,22 @@
       background:var(--bg);border:1px solid var(--bd);border-radius:18px;box-shadow:var(--sh);overflow:hidden;z-index:2;animation:pop .14s ease-out}
     .card.on{display:flex}
     .card-hd{display:flex;align-items:center;gap:4px;padding:8px 8px 4px 14px;cursor:move;user-select:none}
-    .det{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mut);font-weight:500;padding:3px 8px 3px 6px;margin-left:-6px;border-radius:7px}
-    .det:hover,.det.open{background:var(--bg2);color:var(--fg)}
-    .det svg{width:12px;height:12px}
+    .hdt{font-size:13px;font-weight:650;letter-spacing:-.01em}
     .card-bd{overflow:auto;padding:0 14px 14px}
     .orig{display:flex;align-items:flex-start;gap:6px}
     .otext{flex:1;font-size:13px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
       cursor:pointer;unicode-bidi:plaintext;word-break:break-word;padding-top:4px}
     .otext.full{display:block}
-    .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;user-select:none}
-    .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:var(--bg2);border:1px solid transparent;font-size:12px;font-weight:500}
-    .chip:hover{background:var(--bg3)}
-    .chip.on{background:var(--ac2);color:var(--ac);border-color:var(--ac)}
-    .chip.more{color:var(--mut)}
-    .chip.more svg{width:12px;height:12px}
-    .chip.more.open{background:var(--ac2);color:var(--ac)}
+    .langbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;margin-top:12px;user-select:none}
+    .lb{display:flex;align-items:center;gap:8px;min-width:0;padding:9px 10px 9px 12px;border-radius:12px;background:var(--bg2);border:1px solid transparent;font-size:13px;font-weight:600}
+    .lb:hover{background:var(--bg3)}
+    .lb.open{border-color:var(--ac);background:var(--bg2)}
+    .lb .flag{width:22px;height:15px}
+    .lb .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}
+    .lb .tg{font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--ac2);color:var(--ac);flex:none}
+    .lb > svg:last-child{width:13px;height:13px;color:var(--mut);margin-inline-start:auto}
+    .lb .pk-ic{width:18px;height:18px}
+    .arrow{color:var(--mut);display:grid;place-items:center}
     .result{margin-top:10px;padding:12px 14px;background:var(--bg2);border-radius:10px;font-size:16px;line-height:1.5;min-height:48px;
       white-space:pre-wrap;word-break:break-word;unicode-bidi:plaintext;user-select:text}
     .result.err{color:var(--err);font-size:13px}
@@ -121,14 +123,14 @@
 
     <div class="card" id="card" role="dialog" aria-label="Translation">
       <div class="card-hd" id="cHd">
-        <button class="det" id="cDet" title="Change the source language"></button><span class="grow"></span>
+        <span class="hdt">kz Sayso</span><span class="grow"></span>
         <button class="iconbtn" id="cSet" title="Settings">${I.gear}</button>
         <button class="iconbtn" id="cClose" title="Close (Esc)">${I.x}</button>
       </div>
       <div class="card-bd">
         <div class="orig"><div class="otext" id="cOrig" dir="auto" title="Click to expand"></div>
           <button class="iconbtn" id="cSpeakO" title="Pronounce original">${I.speaker}</button></div>
-        <div class="chips" id="cChips"></div>
+        <div class="langbar"><button class="lb" id="cFrom" title="Translate from"></button><span class="arrow">${I.arrow}</span><button class="lb" id="cTo" title="Translate into"></button></div>
         <div class="result" id="cRes" dir="auto"></div>
         <div class="note" id="cNote"></div>
         <div class="dict" id="cDict"></div>
@@ -302,8 +304,14 @@
    * Translation card
    * ------------------------------------------------------------------ */
   const cs = { text: '', src: null, sl: 'auto', lang: null, result: null, rect: null, moved: false };
-  const detLabel = () => (cs.sl !== 'auto' ? `From ${S.langName(cs.sl)}` : cs.src ? `From ${S.langName(cs.src)} · auto` : 'Detecting language…');
-  const paintDet = () => { $('cDet').innerHTML = `${S.esc(detLabel())}${I.down}`; };
+  const fromHTML = () => {
+    const chev = I.down;
+    if (cs.sl !== 'auto') return `${S.flag(cs.sl)}<span class="nm">${S.esc(S.langName(cs.sl))}</span>${chev}`;
+    return cs.src
+      ? `${S.flag(cs.src)}<span class="nm">${S.esc(S.langName(cs.src))}</span><span class="tg">auto</span>${chev}`
+      : `${S.AUTO_ITEM.icon}<span class="nm">Detecting…</span>${chev}`;
+  };
+  const paintDet = () => { $('cFrom').innerHTML = fromHTML(); };
   let trSeq = 0;
 
   function openCard(sel) {
@@ -326,12 +334,7 @@
   }
 
   function renderChips() {
-    // Your top 3 languages (plus the one in use) as chips; everything else is behind the searchable "More" list.
-    const langs = settings.targets.slice(0, 3);
-    if (cs.lang && !langs.includes(cs.lang)) langs.push(cs.lang);
-    $('cChips').innerHTML =
-      langs.map((c) => `<button class="chip${c === cs.lang ? ' on' : ''}" data-l="${S.esc(c)}">${S.flag(c)}${S.esc(S.langName(c))}</button>`).join('') +
-      `<button class="chip more" id="cMore" title="Translate into another language"><span>More</span>${I.down}</button>`;
+    $('cTo').innerHTML = `${S.flag(cs.lang)}<span class="nm">${S.esc(S.langName(cs.lang))}</span>${I.down}`;
   }
   function renderLoading() {
     $('cRes').className = 'result';
@@ -412,29 +415,20 @@
     $('cCopy').innerHTML = ok ? `${I.check}<span>Copied</span>` : `${I.x}<span>Copy failed</span>`;
     setTimeout(() => { $('cCopy').innerHTML = `${I.copy}<span>Copy</span>`; }, 1400);
   };
-  $('cChips').addEventListener('click', (e) => {
-    const more = e.target.closest('#cMore');
-    if (more) {
-      more.classList.add('open');
-      S.openPicker({
-        anchor: more, container: ui, items: S.langItems(settings.targets), selected: cs.lang, placeholder: 'Search languages…',
-        onPick: (c) => translateCard(c, false),
-      });
-      const t = setInterval(() => { if (!root.querySelector('.pk')) { more.classList.remove('open'); clearInterval(t); } }, 150);
-      return;
-    }
-    const b = e.target.closest('button.chip');
-    if (b && b.dataset.l) translateCard(b.dataset.l, false);
+  // Both language buttons open the same searchable list; your languages come first.
+  function langMenu(btn, { items, selected, placeholder, onPick }) {
+    btn.classList.add('open');
+    S.openPicker({ anchor: btn, container: ui, items, selected, placeholder, onPick });
+    const t = setInterval(() => { if (!root.querySelector('.pk')) { btn.classList.remove('open'); clearInterval(t); } }, 150);
+  }
+  $('cFrom').onclick = () => langMenu($('cFrom'), {
+    items: S.langItems(settings.targets, { auto: true }), selected: cs.sl, placeholder: 'Translate from…',
+    onPick: (c) => { cs.sl = c; cs.src = c === 'auto' ? null : c; paintDet(); translateCard(cs.lang || settings.targets[0], false); },
   });
-  $('cDet').onclick = () => {
-    const b = $('cDet');
-    b.classList.add('open');
-    S.openPicker({
-      anchor: b, container: ui, items: S.langItems(settings.targets, { auto: true }), selected: cs.sl, placeholder: 'Translate from…',
-      onPick: (c) => { cs.sl = c; cs.src = c === 'auto' ? null : c; paintDet(); translateCard(cs.lang || settings.targets[0], false); },
-    });
-    const t = setInterval(() => { if (!root.querySelector('.pk')) { b.classList.remove('open'); clearInterval(t); } }, 150);
-  };
+  $('cTo').onclick = () => langMenu($('cTo'), {
+    items: S.langItems(settings.targets), selected: cs.lang, placeholder: 'Translate into…',
+    onPick: (c) => translateCard(c, false),
+  });
   $('cNote').addEventListener('click', (e) => { if (e.target.id === 'cAddLang') openSettings(); });
   $('tStop').onclick = stopSpeaking;
 
