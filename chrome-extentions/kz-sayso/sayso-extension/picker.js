@@ -12,6 +12,7 @@
       box-shadow:0 16px 48px rgba(15,18,30,.28),0 2px 8px rgba(15,18,30,.12);overflow:hidden;
       font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Arabic",sans-serif}
     .pk *{box-sizing:border-box;margin:0;padding:0}
+    .pk-s[hidden]{display:none}
     .pk-s{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--bd,#e3e5e9);color:var(--mut,#6b7280)}
     .pk-s svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;flex:none}
     .pk-s input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--fg,#16181d);font:inherit;font-size:14px}
@@ -31,17 +32,20 @@
   `;
   const SEARCH = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
   const CHECK = '<svg class="pk-ck" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
-  let closeCurrent = null;
+  let closeCurrent = null, currentAnchor = null;
 
   // Returns true if a picker was open (so Esc can close it before closing the card).
   S.closePicker = () => { if (!closeCurrent) return false; closeCurrent(); return true; };
 
   // items: [{code, name, native?, icon?, tag?, group?}]. Returns a close function.
-  S.openPicker = ({ anchor, container, items, selected, placeholder = 'Search…', onPick, above = false }) => {
+  S.openPicker = ({ anchor, container, items, selected, placeholder = 'Search…', onPick, above = false, search = true, below = S.pickerForceBelow }) => {
+    // Clicking the button of the list that is already open closes it (a toggle), instead of reopening it.
+    if (closeCurrent && currentAnchor === anchor) { S.closePicker(); return () => {}; }
     S.closePicker();
     const el = document.createElement('div');
     el.className = 'pk';
-    el.innerHTML = `<div class="pk-s">${SEARCH}<input placeholder="${S.esc(placeholder)}" autocomplete="off" spellcheck="false"></div><div class="pk-l"></div>`;
+    el.innerHTML = `<div class="pk-s"${search ? '' : ' hidden'}>${SEARCH}<input placeholder="${S.esc(placeholder)}" autocomplete="off" spellcheck="false"></div><div class="pk-l"></div>`;
+    if (!search) { el.tabIndex = -1; el.style.outline = 'none'; }
     (container || document.body).appendChild(el);
     const input = el.querySelector('input'), list = el.querySelector('.pk-l');
     let shown = [], hi = 0;
@@ -63,13 +67,13 @@
 
     // position next to the anchor; flip/clamp so it never leaves the screen
     const r = anchor.getBoundingClientRect(), w = el.offsetWidth;
-    const chrome_ = 50; // search bar + borders
+    const chrome_ = search ? 50 : 8; // search bar + borders
     // The toolbar popup reports a taller window than it shows, so trust the page's own height there.
     const limit = S.pickerLimit ? S.pickerLimit() : innerHeight;
     const roomBelow = limit - r.bottom - 12, roomAbove = r.top - 12;
     const wantH = Math.min(272, items.length * 36 + 40) + chrome_;
     // open below only if the whole list fits there; otherwise use whichever side has more room
-    const openAbove = above || (roomBelow < wantH && roomAbove > roomBelow);
+    const openAbove = !below && (above || (roomBelow < wantH && roomAbove > roomBelow));
     const room = openAbove ? roomAbove : roomBelow;
     list.style.maxHeight = Math.max(110, Math.min(272, room - chrome_)) + 'px';
     render(); // fill the list first, or the height below is measured as an empty box
@@ -102,19 +106,19 @@
     const onResize = () => close();
     document.addEventListener('mousedown', away, true);
     addEventListener('scroll', onScroll, true);
-    addEventListener('resize', onResize);
+    if (!S.pickerKeepOnResize) addEventListener('resize', onResize); // the toolbar popup resizes itself while open
     function close() {
       if (closeCurrent !== close) return;
-      closeCurrent = null;
+      closeCurrent = null; currentAnchor = null;
       document.removeEventListener('mousedown', away, true);
       removeEventListener('scroll', onScroll, true);
       removeEventListener('resize', onResize);
       el.remove();
     }
-    closeCurrent = close;
+    closeCurrent = close; currentAnchor = anchor;
     const selIdx = items.findIndex((i) => i.code === selected);
     if (selIdx >= 0) hi = Math.max(0, items.indexOf(items[selIdx]));
-    render(); scrollHi(); input.focus();
+    render(); scrollHi(); (search ? input : el).focus();
     return close;
   };
 

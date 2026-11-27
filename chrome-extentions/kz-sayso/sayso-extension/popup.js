@@ -1,4 +1,4 @@
-// Toolbar popup: quick pronounce/translate box, main language + voice, per-site on/off.
+// Toolbar popup: From/To languages, quick pronounce/translate box, per-site on/off.
 (async () => {
   const S = globalThis.Sayso, UI = globalThis.SaysoUI, I = UI.I;
   const $ = (id) => document.getElementById(id);
@@ -7,7 +7,17 @@
   const inPanel = window.parent !== window;           // floating panel on a page (not Chrome's own popup window)
   if (inPanel) document.documentElement.classList.add('panel');
   const closeSelf = () => (inPanel ? parent.postMessage({ sayso: 'closePanel' }, '*') : window.close());
-  S.pickerLimit = () => (inPanel ? innerHeight : Math.max(document.body.offsetHeight, 470));
+  // Chrome's popup is only as tall as its content, which would clip a dropdown. So the popup grows while a
+  // dropdown is open and shrinks back afterwards, instead of keeping empty space under the Voice button.
+  S.pickerKeepOnResize = true;
+  S.pickerForceBelow = true;        // dropdowns always open downward, under their button
+  const POPUP_OPEN_H = 490;         // room for a full list below the From/To buttons
+  S.pickerLimit = () => {
+    document.body.style.minHeight = POPUP_OPEN_H + 'px';
+    void document.body.offsetHeight;
+    return POPUP_OPEN_H;
+  };
+  new MutationObserver(() => { if (!document.querySelector('.pk')) document.body.style.minHeight = ''; }).observe(document.body, { childList: true });
   if (inPanel) { // let the page size the panel to its content so there is no empty space
     const report = () => parent.postMessage({ sayso: 'panelHeight', h: document.documentElement.scrollHeight }, '*');
     new ResizeObserver(report).observe(document.body); report();
@@ -58,12 +68,6 @@
     fromBtn.repaint(); toBtn.repaint(); syncSwap(); retranslate();
   };
   syncSwap();
-  UI.pickerButton($('voice'), {
-    getItems: () => S.VOICES.map((v) => ({ code: v, name: S.voiceName(v), native: S.voiceKind(v),
-      icon: `<span class="pk-av" style="background:${UI.VOICE_COLORS[v]}">${S.voiceName(v)[0]}</span>` })),
-    get: () => settings.voice, placeholder: 'Search voices…',
-    onPick: async (v) => { settings = await S.saveSettings({ voice: v }); },
-  });
 
   /* ---------- pronounce / translate box ---------- */
   const text = () => $('text').value.trim();

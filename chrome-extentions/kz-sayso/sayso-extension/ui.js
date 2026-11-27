@@ -37,7 +37,7 @@
   document.head.appendChild(pkStyle);
 
   // A button that opens the picker. getItems() -> items, get() -> selected code, onPick(code).
-  function pickerButton(btn, { getItems, get, onPick, placeholder }) {
+  function pickerButton(btn, { getItems, get, onPick, placeholder, search = true }) {
     const paint = (code) => {
       const it = getItems().find((i) => i.code === code);
       btn.innerHTML = (it ? (it.icon || '') + `<span class="nm">${S.esc(it.name)}${it.native && it.native !== it.name ? `<small>${S.esc(it.native)}</small>` : ''}</span>` : '<span class="nm">Choose…</span>') + I.down;
@@ -47,7 +47,7 @@
     btn.type = 'button';
     btn.onclick = () => {
       btn.classList.add('open');
-      S.openPicker({ anchor: btn, items: getItems(), selected: get(), placeholder, onPick: (c) => { onPick(c); paint(c); } });
+      S.openPicker({ anchor: btn, items: getItems(), selected: get(), placeholder, search, onPick: (c) => { onPick(c); paint(c); } });
       const t = setInterval(() => { if (!document.querySelector('.pk')) { btn.classList.remove('open'); clearInterval(t); } }, 150);
     };
     paint(get());

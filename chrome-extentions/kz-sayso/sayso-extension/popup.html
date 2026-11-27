@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="ui.css">
 <style>
   html.panel, html.panel body { width: 100%; min-height: 0; }
-  body { width: 380px; min-height: 470px; display: flex; flex-direction: column; background: var(--card); }
+  body { width: 380px; display: flex; flex-direction: column; background: var(--card); }
   /* one clean surface: no inner boxes, just hairline dividers and soft filled fields */
   body .input, body .select, body textarea.input, body .pkbtn { background: var(--bg2); border-color: transparent; border-radius: 13px; }
   body .input:focus, body .select:focus, body .pkbtn:hover, body .pkbtn.open { background: var(--bg2); border-color: var(--ac); }
@@ -45,6 +45,11 @@
   </div>
 
   <div class="bd">
+    <div class="pair">
+      <label>From<button class="select" id="from"></button></label>
+      <button class="iconbtn swap" id="swap" title="Swap languages"><span data-i="swap"></span></button>
+      <label>To<button class="select" id="lang"></button></label>
+    </div>
     <textarea class="input" id="text" placeholder="Type or paste text to pronounce or translate…" dir="auto" rows="3"></textarea>
     <div class="acts">
       <button class="btn" id="speak"><span data-i="speaker"></span><span>Pronounce</span></button>
@@ -59,14 +64,6 @@
       <div class="result" id="outText" dir="auto"></div>
     </div>
 
-    <div class="pair">
-      <label>From<button class="select" id="from"></button></label>
-      <button class="iconbtn swap" id="swap" title="Swap languages"><span data-i="swap"></span></button>
-      <label>To<button class="select" id="lang"></button></label>
-    </div>
-    <div class="quick">
-      <label>Voice<button class="select" id="voice"></button></label>
-    </div>
   </div>
 
   <div class="ft">
